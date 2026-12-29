@@ -33,6 +33,9 @@ pub struct Palette {
     pub text_secondary: Color32,
     pub text_muted: Color32,
 
+    pub icon_disabled: Color32,
+    pub danger_disabled: Color32,
+
     pub accent_blue: Color32,
     pub accent_blue_soft: Color32,
     pub progress_track: Color32,
@@ -83,6 +86,9 @@ impl Palette {
             text_secondary: Color32::from_rgb(144, 153, 173),
             text_muted: Color32::from_rgb(104, 113, 134),
 
+            icon_disabled: Color32::from_rgb(70, 78, 98),
+            danger_disabled: Color32::from_rgb(106, 60, 66),
+
             accent_blue: Color32::from_rgb(80, 133, 255),
             accent_blue_soft: Color32::from_rgb(30, 44, 77),
             progress_track: Color32::from_rgb(38, 44, 60),
@@ -101,43 +107,46 @@ impl Palette {
 
     pub fn light() -> Self {
         Self {
-            bg_canvas: Color32::from_rgb(248, 249, 252),
+            bg_canvas: Color32::from_rgb(241, 244, 249),
             bg_chrome: Color32::from_rgb(255, 255, 255),
-            bg_sidebar: Color32::from_rgb(243, 245, 250),
-            bg_status: Color32::from_rgb(241, 244, 249),
+            bg_sidebar: Color32::from_rgb(246, 248, 252),
+            bg_status: Color32::from_rgb(236, 240, 247),
             bg_card: Color32::from_rgb(255, 255, 255),
-            bg_card_hover: Color32::from_rgb(246, 248, 253),
-            bg_card_active: Color32::from_rgb(235, 242, 255),
-            bg_pill: Color32::from_rgb(242, 244, 249),
+            bg_card_hover: Color32::from_rgb(242, 246, 253),
+            bg_card_active: Color32::from_rgb(232, 240, 255),
+            bg_pill: Color32::from_rgb(238, 241, 247),
             bg_hub: Color32::from_rgb(255, 255, 255),
-            bg_hub_hover: Color32::from_rgb(242, 246, 255),
+            bg_hub_hover: Color32::from_rgb(238, 244, 255),
             bg_dock: Color32::from_rgb(255, 255, 255),
-            bg_free_wedge: Color32::from_rgb(234, 238, 246),
-            bg_free_wedge_hover: Color32::from_rgb(223, 229, 240),
+            bg_free_wedge: Color32::from_rgb(225, 231, 242),
+            bg_free_wedge_hover: Color32::from_rgb(212, 220, 235),
 
-            border_subtle: Color32::from_rgb(222, 227, 237),
-            border_card: Color32::from_rgb(214, 220, 232),
-            border_active: Color32::from_rgb(58, 108, 244),
-            border_outer_ring: Color32::from_rgb(210, 217, 230),
-            wedge_separator: Color32::from_rgb(248, 249, 252),
-            wedge_hover_stroke: Color32::from_rgb(22, 30, 48),
+            border_subtle: Color32::from_rgb(216, 223, 236),
+            border_card: Color32::from_rgb(203, 212, 227),
+            border_active: Color32::from_rgb(56, 108, 244),
+            border_outer_ring: Color32::from_rgb(198, 208, 225),
+            wedge_separator: Color32::from_rgb(241, 244, 249),
+            wedge_hover_stroke: Color32::from_rgb(20, 28, 46),
 
-            text_primary: Color32::from_rgb(22, 27, 38),
-            text_secondary: Color32::from_rgb(92, 102, 122),
-            text_muted: Color32::from_rgb(132, 142, 162),
+            text_primary: Color32::from_rgb(20, 26, 38),
+            text_secondary: Color32::from_rgb(76, 87, 108),
+            text_muted: Color32::from_rgb(112, 124, 146),
 
-            accent_blue: Color32::from_rgb(58, 108, 244),
-            accent_blue_soft: Color32::from_rgb(224, 235, 255),
-            progress_track: Color32::from_rgb(224, 229, 240),
-            progress_inactive: Color32::from_rgb(154, 164, 184),
+            icon_disabled: Color32::from_rgb(164, 174, 192),
+            danger_disabled: Color32::from_rgb(214, 152, 154),
 
-            badge_green_bg: Color32::from_rgb(225, 247, 235),
-            badge_green_fg: Color32::from_rgb(18, 146, 78),
-            badge_blue_bg: Color32::from_rgb(231, 239, 255),
-            badge_blue_fg: Color32::from_rgb(48, 96, 222),
+            accent_blue: Color32::from_rgb(56, 108, 244),
+            accent_blue_soft: Color32::from_rgb(224, 236, 255),
+            progress_track: Color32::from_rgb(220, 226, 238),
+            progress_inactive: Color32::from_rgb(142, 154, 176),
 
-            danger: Color32::from_rgb(218, 66, 66),
-            danger_bg: Color32::from_rgb(253, 234, 234),
+            badge_green_bg: Color32::from_rgb(220, 246, 232),
+            badge_green_fg: Color32::from_rgb(16, 138, 74),
+            badge_blue_bg: Color32::from_rgb(228, 238, 255),
+            badge_blue_fg: Color32::from_rgb(44, 92, 218),
+
+            danger: Color32::from_rgb(216, 62, 62),
+            danger_bg: Color32::from_rgb(253, 232, 232),
             is_dark: false,
         }
     }
@@ -169,13 +178,17 @@ pub fn sunburst_color(
     let sibling_shift = ((sibling_idx % 5) as f32 - 2.0) * 3.8;
     let h = (base_h + cycle * 19.0 + sibling_shift).rem_euclid(360.0);
 
-    // Outward rings gradually lighten gently while preserving crispness
+    // Outward rings gradually shift lightness gently while preserving crispness on both themes
     let depth_f = depth as f32;
-    let mut s = (base_s - depth_f * 0.035).clamp(0.38, 0.90);
+    let mut s = if is_dark {
+        (base_s - depth_f * 0.035).clamp(0.38, 0.90)
+    } else {
+        (base_s + 0.04 - depth_f * 0.025).clamp(0.48, 0.92)
+    };
     let mut l = if is_dark {
         (base_l + depth_f * 0.048).clamp(0.36, 0.76)
     } else {
-        (base_l + 0.03 + depth_f * 0.045).clamp(0.42, 0.82)
+        (base_l - 0.04 + depth_f * 0.042).clamp(0.36, 0.68)
     };
 
     if hovered {
@@ -183,7 +196,7 @@ pub fn sunburst_color(
         l = if is_dark {
             (l + 0.09).min(0.84)
         } else {
-            (l - 0.06).max(0.34)
+            (l - 0.08).max(0.28)
         };
     }
 

@@ -12,10 +12,21 @@ use std::sync::Arc;
 use eframe::egui::{self, FontData, FontDefinitions, FontFamily, IconData, ViewportBuilder};
 
 fn main() -> eframe::Result<()> {
-    let initial_path = std::env::args_os()
-        .nth(1)
-        .map(PathBuf::from)
-        .filter(|p| p.exists());
+    let mut initial_path: Option<PathBuf> = None;
+    let mut initial_theme = ui::theme::ThemeMode::Dark;
+
+    for arg in std::env::args_os().skip(1) {
+        if arg == "--light" {
+            initial_theme = ui::theme::ThemeMode::Light;
+        } else if arg == "--dark" {
+            initial_theme = ui::theme::ThemeMode::Dark;
+        } else {
+            let p = PathBuf::from(arg);
+            if p.exists() {
+                initial_path = Some(p);
+            }
+        }
+    }
 
     let icon = build_app_icon();
     let options = eframe::NativeOptions {
@@ -33,7 +44,7 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| {
             setup_fonts(&cc.egui_ctx);
-            Ok(Box::new(ui::ScannerApp::new(initial_path)))
+            Ok(Box::new(ui::ScannerApp::new(initial_path, initial_theme)))
         }),
     )
 }

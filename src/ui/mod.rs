@@ -75,7 +75,7 @@ pub struct ScannerApp {
 }
 
 impl ScannerApp {
-    pub fn new(initial_path: Option<PathBuf>) -> Self {
+    pub fn new(initial_path: Option<PathBuf>, initial_theme: ThemeMode) -> Self {
         let drives = win_api::list_drives();
         let is_elevated = win_api::is_elevated();
 
@@ -108,7 +108,7 @@ impl ScannerApp {
         Self {
             drives,
             is_elevated,
-            theme_mode: ThemeMode::Dark,
+            theme_mode: initial_theme,
             active_view: initial_view,
             cache: HashMap::new(),
             combined_cache: None,
@@ -491,13 +491,26 @@ impl ScannerApp {
         };
         visuals.panel_fill = p.bg_canvas;
         visuals.window_fill = p.bg_chrome;
+        visuals.extreme_bg_color = p.bg_pill;
         visuals.window_stroke = Stroke::new(1.0_f32, p.border_card);
         visuals.window_corner_radius = CornerRadius::same(10);
         visuals.override_text_color = Some(p.text_primary);
         visuals.widgets.noninteractive.bg_fill = p.bg_card;
+        visuals.widgets.noninteractive.weak_bg_fill = p.bg_card;
+        visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.border_subtle);
+        visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.text_primary);
         visuals.widgets.inactive.bg_fill = p.bg_card;
+        visuals.widgets.inactive.weak_bg_fill = p.bg_card;
+        visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border_card);
+        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.text_primary);
         visuals.widgets.hovered.bg_fill = p.bg_card_hover;
+        visuals.widgets.hovered.weak_bg_fill = p.bg_card_hover;
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.border_active);
+        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.text_primary);
         visuals.widgets.active.bg_fill = p.bg_card_active;
+        visuals.widgets.active.weak_bg_fill = p.bg_card_active;
+        visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, p.border_active);
+        visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, p.text_primary);
         ctx.set_visuals(visuals);
     }
 
@@ -546,13 +559,21 @@ impl ScannerApp {
     fn render_header(&mut self, ctx: &Context, p: &Palette) {
         egui::TopBottomPanel::top("header_bar")
             .exact_height(52.0)
+            .show_separator_line(false)
             .frame(
                 Frame::NONE
                     .fill(p.bg_chrome)
-                    .stroke(Stroke::new(1.0_f32, p.border_subtle))
                     .inner_margin(Margin::symmetric(14, 0)),
             )
             .show(ctx, |ui| {
+                let panel_rect = ui.clip_rect();
+                ui.painter().line_segment(
+                    [
+                        Pos2::new(panel_rect.left(), panel_rect.bottom() - 0.5),
+                        Pos2::new(panel_rect.right(), panel_rect.bottom() - 0.5),
+                    ],
+                    Stroke::new(1.0_f32, p.border_subtle),
+                );
                 let header_rect = ui.max_rect();
 
                 // Window drag background sensor (must be allocated before interactive widgets or on empty space)
@@ -810,6 +831,7 @@ impl ScannerApp {
                                 ThemeMode::Dark => ThemeMode::Light,
                                 ThemeMode::Light => ThemeMode::Dark,
                             };
+                            ctx.request_repaint();
                         }
                     });
                 });
@@ -921,13 +943,21 @@ impl ScannerApp {
         egui::SidePanel::left("left_sidebar")
             .exact_width(238.0)
             .resizable(false)
+            .show_separator_line(false)
             .frame(
                 Frame::NONE
                     .fill(p.bg_sidebar)
-                    .stroke(Stroke::new(1.0_f32, p.border_subtle))
                     .inner_margin(Margin::symmetric(14, 14)),
             )
             .show(ctx, |ui| {
+                let panel_rect = ui.clip_rect();
+                ui.painter().line_segment(
+                    [
+                        Pos2::new(panel_rect.right() - 0.5, panel_rect.top()),
+                        Pos2::new(panel_rect.right() - 0.5, panel_rect.bottom()),
+                    ],
+                    Stroke::new(1.0_f32, p.border_subtle),
+                );
                 // Top section: ДИСКИ + drive cards + Суммарно
                 ui.label(
                     RichText::new("ДИСКИ")
@@ -1347,13 +1377,21 @@ impl ScannerApp {
     fn render_status_bar(&mut self, ctx: &Context, p: &Palette) {
         egui::TopBottomPanel::bottom("status_bar")
             .exact_height(28.0)
+            .show_separator_line(false)
             .frame(
                 Frame::NONE
                     .fill(p.bg_status)
-                    .stroke(Stroke::new(1.0_f32, p.border_subtle))
                     .inner_margin(Margin::symmetric(14, 0)),
             )
             .show(ctx, |ui| {
+                let panel_rect = ui.clip_rect();
+                ui.painter().line_segment(
+                    [
+                        Pos2::new(panel_rect.left(), panel_rect.top() + 0.5),
+                        Pos2::new(panel_rect.right(), panel_rect.top() + 0.5),
+                    ],
+                    Stroke::new(1.0_f32, p.border_subtle),
+                );
                 ui.horizontal_centered(|ui| {
                     if let Some(scan) = &self.active_scan {
                         let files = scan.progress.files_scanned.load(Ordering::Relaxed);
@@ -1955,6 +1993,12 @@ impl ScannerApp {
 }
 
 impl eframe::App for ScannerApp {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        Palette::from_mode(self.theme_mode)
+            .bg_canvas
+            .to_normalized_gamma_f32()
+    }
+
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.poll_scan(ctx);
         self.handle_shortcuts(ctx);
@@ -2017,7 +2061,11 @@ where
     }
 
     let icon_col = if !enabled {
-        Color32::from_rgba_unmultiplied(p.text_muted.r(), p.text_muted.g(), p.text_muted.b(), 100)
+        if danger {
+            p.danger_disabled
+        } else {
+            p.icon_disabled
+        }
     } else if active {
         p.accent_blue
     } else if danger {

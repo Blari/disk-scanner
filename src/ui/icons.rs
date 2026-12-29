@@ -90,22 +90,56 @@ pub fn draw_sun(painter: &Painter, center: Pos2, size: f32, color: Color32) {
 }
 
 pub fn draw_moon(painter: &Painter, center: Pos2, size: f32, color: Color32) {
-    let r = size * 0.42;
+    let r = size * 0.44;
     let stroke = Stroke::new(1.45_f32, color);
-    let mut pts = Vec::with_capacity(20);
-    for i in 0..=16 {
-        let a = -0.3 + (i as f32 / 16.0) * 4.2;
+
+    // Cutout circle offset to upper-right; solve exact circle-circle intersection so arcs close cleanly
+    let dx = r * 0.52;
+    let dy = -r * 0.42;
+    let d = (dx * dx + dy * dy).sqrt();
+    let r2 = r * 0.80;
+    let c2 = Pos2::new(center.x + dx, center.y + dy);
+
+    let dir = dy.atan2(dx);
+    let cos_alpha = ((r * r + d * d - r2 * r2) / (2.0 * r * d)).clamp(-1.0, 1.0);
+    let alpha = cos_alpha.acos();
+
+    let a_start = dir + alpha;
+    let a_end = dir - alpha + TAU;
+
+    let mut pts = Vec::with_capacity(34);
+    let outer_steps = 18;
+    for i in 0..=outer_steps {
+        let a = a_start + (i as f32 / outer_steps as f32) * (a_end - a_start);
         pts.push(Pos2::new(center.x + a.cos() * r, center.y + a.sin() * r));
     }
-    painter.add(Shape::line(pts, stroke));
-    let mut inner = Vec::with_capacity(14);
-    let c2 = Pos2::new(center.x + r * 0.42, center.y - r * 0.28);
-    let r2 = r * 0.78;
-    for i in 0..=12 {
-        let a = 1.65 + (i as f32 / 12.0) * 2.55;
-        inner.push(Pos2::new(c2.x + a.cos() * r2, c2.y + a.sin() * r2));
+
+    let p_end = *pts.last().unwrap();
+    let p_start = pts[0];
+    let b_start = (p_end.y - c2.y).atan2(p_end.x - c2.x);
+    let b_end = (p_start.y - c2.y).atan2(p_start.x - c2.x);
+
+    // Pick the arc on c2 whose midpoint lies inside the outer circle (concave bite)
+    let mut delta = b_end - b_start;
+    while delta > std::f32::consts::PI {
+        delta -= TAU;
     }
-    painter.add(Shape::line(inner, stroke));
+    while delta < -std::f32::consts::PI {
+        delta += TAU;
+    }
+    let mid_a = b_start + delta * 0.5;
+    let mid_p = Pos2::new(c2.x + mid_a.cos() * r2, c2.y + mid_a.sin() * r2);
+    if (mid_p - center).length() > r {
+        delta = if delta > 0.0 { delta - TAU } else { delta + TAU };
+    }
+
+    let inner_steps = 14;
+    for i in 1..inner_steps {
+        let b = b_start + (i as f32 / inner_steps as f32) * delta;
+        pts.push(Pos2::new(c2.x + b.cos() * r2, c2.y + b.sin() * r2));
+    }
+
+    painter.add(Shape::closed_line(pts, stroke));
 }
 
 pub fn draw_pie(painter: &Painter, center: Pos2, size: f32, color: Color32) {
@@ -154,18 +188,32 @@ pub fn draw_arrow_left(painter: &Painter, center: Pos2, size: f32, color: Color3
 pub fn draw_refresh(painter: &Painter, center: Pos2, size: f32, color: Color32) {
     let r = size * 0.42;
     let stroke = Stroke::new(1.5_f32, color);
-    let steps = 20;
-    let a_start = -0.55_f32;
-    let a_end = TAU - 1.15_f32;
+    let steps = 22;
+    // Open circle sweeping clockwise to top-right tip
+    let a_start = 0.28_f32;
+    let a_end = TAU - 0.55_f32;
     let mut pts = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
         let a = a_start + (i as f32 / steps as f32) * (a_end - a_start);
         pts.push(Pos2::new(center.x + a.cos() * r, center.y + a.sin() * r));
     }
     painter.add(Shape::line(pts, stroke));
-    let tip = Pos2::new(center.x + a_start.cos() * r, center.y + a_start.sin() * r);
-    painter.line_segment([tip, Pos2::new(tip.x - 4.2, tip.y - 1.2)], stroke);
-    painter.line_segment([tip, Pos2::new(tip.x + 0.5, tip.y - 4.5)], stroke);
+
+    // Tangent-aligned arrowhead at `a_end` pointing clockwise
+    let tip = Pos2::new(center.x + a_end.cos() * r, center.y + a_end.sin() * r);
+    let back_dir = (a_end - FRAC_PI_2).rem_euclid(TAU); // backward along clockwise tangent
+    let wing = 4.0_f32;
+    let spread = 0.62_f32;
+    let w1 = Pos2::new(
+        tip.x + (back_dir + spread).cos() * wing,
+        tip.y + (back_dir + spread).sin() * wing,
+    );
+    let w2 = Pos2::new(
+        tip.x + (back_dir - spread).cos() * wing,
+        tip.y + (back_dir - spread).sin() * wing,
+    );
+    painter.line_segment([tip, w1], stroke);
+    painter.line_segment([tip, w2], stroke);
 }
 
 pub fn draw_trash(painter: &Painter, center: Pos2, size: f32, color: Color32) {
