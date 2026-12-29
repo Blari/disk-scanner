@@ -9,7 +9,7 @@
 [![Rust](https://img.shields.io/badge/Rust-2024-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)](https://github.com/Blari/disk-scanner)
 [![Engine](https://img.shields.io/badge/Движок-NTFS%20MFT%20%2B%20Win32%20Parallel-2ED47A?style=flat-square)](#движки-сканирования)
-[![Binary](https://img.shields.io/badge/Портативный%20EXE-~4%20МБ%20(0%20DLL)-5085FF?style=flat-square)](#сборка-и-запуск)
+[![Binary](https://img.shields.io/badge/Портативный%20EXE-~5%20МБ%20(0%20DLL)-5085FF?style=flat-square)](#сборка-и-запуск)
 [![License](https://img.shields.io/badge/License-MIT-8B94A8?style=flat-square)](Cargo.toml)
 
 <br/>
@@ -24,7 +24,7 @@
 
 **Scanner** — современное переосмысление классического анализатора диска **Scanner (Steffen Gerlach)**, написанное с нуля на Rust. Приложение строит многоуровневую радиальную диаграмму (Sunburst), позволяя за пару секунд найти самые тяжёлые папки, провалиться в них и безопасно освободить место.
 
-- **Один портативный `.exe` (~4 МБ):** линкуется только со стандартными системными DLL Windows — без установщика и внешних зависимостей.
+- **Один портативный `.exe` (~5 МБ):** линкуется только со стандартными системными DLL Windows — без установщика и внешних зависимостей.
 - **Нативная типографика и темы:** системный шрифт Segoe UI (`segoeui.ttf` / `segoeuib.ttf`), тёмная и светлая темы.
 - **Компактное дерево на арене:** плоское хранилище узлов со string-slab и интрузивными списками детей — малый расход ОЗУ, мгновенная сортировка, локальное пересканирование подпапки и удаление без повторного обхода всего диска.
 
@@ -86,7 +86,7 @@ src/
 └── ui/
     ├── mod.rs         # Безрамочное окно, хлебные крошки, сайдбар, правая панель, модалки
     ├── sunburst.rs    # Тесселяция секторов, рендеринг диаграммы и полярный hit-test
-    ├── icons.rs       # Векторные иконки интерфейса
+    ├── icons.rs       # Векторные иконки Lucide + цветной логотип приложения
     └── theme.rs       # Тёмная и светлая палитры + 6-семейная цветовая схема
 ```
 

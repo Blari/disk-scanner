@@ -9,7 +9,7 @@
 [![Rust](https://img.shields.io/badge/Rust-2024-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)](https://github.com/Blari/disk-scanner)
 [![Engine](https://img.shields.io/badge/Engine-NTFS%20MFT%20%2B%20Win32%20Parallel-2ED47A?style=flat-square)](#scanning-engines)
-[![Binary](https://img.shields.io/badge/Portable%20EXE-~4%20MB%20(0%20DLLs)-5085FF?style=flat-square)](#build--run)
+[![Binary](https://img.shields.io/badge/Portable%20EXE-~5%20MB%20(0%20DLLs)-5085FF?style=flat-square)](#build--run)
 [![License](https://img.shields.io/badge/License-MIT-8B94A8?style=flat-square)](Cargo.toml)
 
 <br/>
@@ -24,7 +24,7 @@
 
 **Scanner** is a modern Rust reimagining of Steffen Gerlach's classic Windows disk analyzer. It maps drives and folders onto an interactive multi-level radial sunburst chart so you can spot large folders in seconds, drill straight into them, and clean up space safely.
 
-- **Single portable executable (~4 MB):** links only against standard Windows system DLLs — no installers, no runtime dependencies.
+- **Single portable executable (~5 MB):** links only against standard Windows system DLLs — no installers, no runtime dependencies.
 - **Native desktop typography & themes:** loads Windows Segoe UI (`segoeui.ttf` / `segoeuib.ttf`) with crisp Dark and Light themes.
 - **Low-memory arena tree:** stores all nodes in a flat arena with a shared string slab and intrusive sibling lists for instant sorting, in-place folder rescans, and live deletions without rescanning the drive.
 
@@ -86,7 +86,7 @@ src/
 └── ui/
     ├── mod.rs         # Custom frameless window, header breadcrumbs, sidebar, dock, modals
     ├── sunburst.rs    # Tessellated annular sector mesh renderer & polar hit-testing
-    ├── icons.rs       # Procedural vector UI icons
+    ├── icons.rs       # Lucide Icons font renderer + procedural sunburst app logo
     └── theme.rs       # Dark & Light palettes + 6-family sunburst color ramp
 ```
 

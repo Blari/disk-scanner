@@ -534,6 +534,7 @@ name = "disk-scanner"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "lucide-icons",
  "rayon",
  "rfd",
  "windows-sys 0.59.0",
@@ -1362,6 +1363,12 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "lucide-icons"
+version = "1.96.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f770f62dc763b3c3680f3fdc2dda8754043e20540374fa01795f6887b2d43381"
 
 [[package]]
 name = "memchr"

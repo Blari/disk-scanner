@@ -90,6 +90,14 @@ fn setup_fonts(ctx: &egui::Context) {
             break;
         }
     }
+    fonts.font_data.insert(
+        "lucide".to_owned(),
+        Arc::new(FontData::from_static(lucide_icons::LUCIDE_FONT_BYTES)),
+    );
+    fonts
+        .families
+        .insert(FontFamily::Name("lucide".into()), vec!["lucide".to_owned()]);
+
     ctx.set_fonts(fonts);
 }
 

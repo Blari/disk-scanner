@@ -17,6 +17,7 @@ use crate::tree::{
     format_bytes, format_drive_pair, format_duration, format_files, format_percent, NodeId,
     ScanTree, NO_NODE,
 };
+use crate::ui::icons::Icon;
 use crate::ui::sunburst::{HitTarget, SunburstFrame};
 use crate::ui::theme::{Palette, ThemeMode};
 use crate::win_api::{self, DriveInfo};
@@ -609,10 +610,11 @@ impl ScannerApp {
                             FontId::proportional(11.0),
                             p.badge_green_fg,
                         );
-                        icons::draw_bolt(
+                        icons::draw_icon(
                             ui.painter(),
-                            Pos2::new(pill_rect.right() - 11.0, pill_rect.center().y),
-                            11.0,
+                            Pos2::new(pill_rect.right() - 12.0, pill_rect.center().y),
+                            Icon::Zap,
+                            12.0,
                             p.badge_green_fg,
                         );
                         resp.on_hover_text("Активно прямое чтение NTFS MFT с правами администратора");
@@ -637,10 +639,11 @@ impl ScannerApp {
                             FontId::proportional(11.0),
                             p.badge_blue_fg,
                         );
-                        icons::draw_bolt(
+                        icons::draw_icon(
                             ui.painter(),
-                            Pos2::new(pill_rect.right() - 11.0, pill_rect.center().y),
-                            11.0,
+                            Pos2::new(pill_rect.right() - 12.0, pill_rect.center().y),
+                            Icon::Zap,
+                            12.0,
                             p.badge_blue_fg,
                         );
                         if resp.hovered() {
@@ -684,8 +687,14 @@ impl ScannerApp {
                                     ui.set_max_width(pill_w);
                                     ui.horizontal(|ui| {
                                         let (ic_r, _) =
-                                            ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
-                                        icons::draw_folder(ui.painter(), ic_r.center(), 13.0, p.text_muted);
+                                            ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                                        icons::draw_icon(
+                                            ui.painter(),
+                                            ic_r.center(),
+                                            Icon::Folder,
+                                            14.0,
+                                            p.text_muted,
+                                        );
                                         ui.add_space(2.0);
 
                                         self.render_breadcrumbs(ui, p);
@@ -706,9 +715,11 @@ impl ScannerApp {
                                 Color32::from_rgb(212, 62, 62),
                             );
                         }
-                        icons::draw_win_close(
+                        icons::draw_icon(
                             ui.painter(),
                             close_r.center(),
+                            Icon::X,
+                            14.0,
                             if close_resp.hovered() {
                                 Color32::WHITE
                             } else {
@@ -726,7 +737,13 @@ impl ScannerApp {
                             ui.painter()
                                 .rect_filled(max_r, CornerRadius::same(6), p.bg_card_hover);
                         }
-                        icons::draw_win_maximize(ui.painter(), max_r.center(), p.text_secondary);
+                        icons::draw_icon(
+                            ui.painter(),
+                            max_r.center(),
+                            Icon::Square,
+                            11.5,
+                            p.text_secondary,
+                        );
                         if max_resp.clicked() {
                             let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
                             ctx.send_viewport_cmd(ViewportCommand::Maximized(!is_max));
@@ -739,7 +756,13 @@ impl ScannerApp {
                             ui.painter()
                                 .rect_filled(min_r, CornerRadius::same(6), p.bg_card_hover);
                         }
-                        icons::draw_win_minimize(ui.painter(), min_r.center(), p.text_secondary);
+                        icons::draw_icon(
+                            ui.painter(),
+                            min_r.center(),
+                            Icon::Minus,
+                            13.5,
+                            p.text_secondary,
+                        );
                         if min_resp.clicked() {
                             ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
                         }
@@ -812,14 +835,17 @@ impl ScannerApp {
                             Stroke::new(1.0_f32, p.border_card),
                             StrokeKind::Inside,
                         );
-                        match self.theme_mode {
-                            ThemeMode::Dark => {
-                                icons::draw_sun(ui.painter(), theme_r.center(), 15.0, p.text_secondary)
-                            }
-                            ThemeMode::Light => {
-                                icons::draw_moon(ui.painter(), theme_r.center(), 15.0, p.text_secondary)
-                            }
-                        }
+                        let theme_icon = match self.theme_mode {
+                            ThemeMode::Dark => Icon::Sun,
+                            ThemeMode::Light => Icon::Moon,
+                        };
+                        icons::draw_icon(
+                            ui.painter(),
+                            theme_r.center(),
+                            theme_icon,
+                            15.5,
+                            p.text_secondary,
+                        );
                         if theme_resp.hovered() {
                             ctx.set_cursor_icon(CursorIcon::PointingHand);
                         }
@@ -1116,10 +1142,11 @@ impl ScannerApp {
                             },
                             StrokeKind::Inside,
                         );
-                        icons::draw_disks_stack(
+                        icons::draw_icon(
                             ui.painter(),
                             Pos2::new(comb_r.left() + 19.0, comb_r.center().y),
-                            15.0,
+                            Icon::Database,
+                            15.5,
                             if is_comb { p.accent_blue } else { p.text_secondary },
                         );
                         ui.painter().text(
@@ -1622,7 +1649,7 @@ impl ScannerApp {
                                 } else {
                                     "Заполнить 360° без свободного места"
                                 },
-                                |painter, c, col| icons::draw_pie(painter, c, 17.0, col),
+                                |painter, c, col| icons::draw_icon(painter, c, Icon::ChartPie, 17.5, col),
                             );
                             if pie_clicked {
                                 self.show_free_space = !self.show_free_space;
@@ -1637,7 +1664,7 @@ impl ScannerApp {
                                 can_go_up,
                                 false,
                                 "На уровень выше (Alt+↑)",
-                                |painter, c, col| icons::draw_folder_up(painter, c, 16.0, col),
+                                |painter, c, col| icons::draw_icon(painter, c, Icon::FolderUp, 17.5, col),
                             ) {
                                 self.navigate_up();
                             }
@@ -1651,7 +1678,7 @@ impl ScannerApp {
                                 can_go_back,
                                 false,
                                 "Назад (Backspace)",
-                                |painter, c, col| icons::draw_arrow_left(painter, c, 16.0, col),
+                                |painter, c, col| icons::draw_icon(painter, c, Icon::ArrowLeft, 17.5, col),
                             ) {
                                 self.navigate_back();
                             }
@@ -1665,7 +1692,7 @@ impl ScannerApp {
                                 self.active_scan.is_none(),
                                 false,
                                 "Пересканировать (F5)",
-                                |painter, c, col| icons::draw_refresh(painter, c, 16.0, col),
+                                |painter, c, col| icons::draw_icon(painter, c, Icon::RefreshCw, 16.5, col),
                             ) {
                                 self.rescan_current();
                             }
@@ -1692,7 +1719,7 @@ impl ScannerApp {
                                 } else {
                                     "Зайдите в папку или нажмите ПКМ по сектору для удаления"
                                 },
-                                |painter, c, col| icons::draw_trash(painter, c, 16.0, col),
+                                |painter, c, col| icons::draw_icon(painter, c, Icon::Trash2, 17.0, col),
                             ) {
                                 self.request_delete_node(self.focus_node);
                             }
@@ -1776,19 +1803,19 @@ impl ScannerApp {
                         );
                         ui.add_space(4.0);
 
-                        if is_dir && node_id != self.focus_node && menu_item(ui, p, "Перейти внутрь", false) {
+                        if is_dir && node_id != self.focus_node && menu_item(ui, p, Icon::FolderOpen, "Перейти внутрь", false) {
                             action = Some(1);
                         }
-                        if full_path.is_some() && menu_item(ui, p, "Открыть в Проводнике", false) {
+                        if full_path.is_some() && menu_item(ui, p, Icon::ExternalLink, "Открыть в Проводнике", false) {
                             action = Some(2);
                         }
-                        if full_path.is_some() && menu_item(ui, p, "Открыть терминал здесь", false) {
+                        if full_path.is_some() && menu_item(ui, p, Icon::Terminal, "Открыть терминал здесь", false) {
                             action = Some(3);
                         }
-                        if full_path.is_some() && menu_item(ui, p, "Копировать путь", false) {
+                        if full_path.is_some() && menu_item(ui, p, Icon::Copy, "Копировать путь", false) {
                             action = Some(4);
                         }
-                        if is_dir && full_path.is_some() && menu_item(ui, p, "Пересканировать папку", false) {
+                        if is_dir && full_path.is_some() && menu_item(ui, p, Icon::RefreshCw, "Пересканировать папку", false) {
                             action = Some(5);
                         }
                         if can_delete {
@@ -1802,7 +1829,7 @@ impl ScannerApp {
                                 Stroke::new(1.0_f32, p.border_subtle),
                             );
                             ui.add_space(3.0);
-                            if menu_item(ui, p, "Удалить в Корзину", true) {
+                            if menu_item(ui, p, Icon::Trash2, "Удалить в Корзину", true) {
                                 action = Some(6);
                             }
                         }
@@ -2084,7 +2111,7 @@ where
     resp.on_hover_text(tooltip).clicked()
 }
 
-fn menu_item(ui: &mut egui::Ui, p: &Palette, label: &str, danger: bool) -> bool {
+fn menu_item(ui: &mut egui::Ui, p: &Palette, icon: Icon, label: &str, danger: bool) -> bool {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 28.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(
@@ -2094,13 +2121,21 @@ fn menu_item(ui: &mut egui::Ui, p: &Palette, label: &str, danger: bool) -> bool 
         );
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
-    let col = if danger { p.danger } else { p.text_primary };
+    let icon_col = if danger { p.danger } else { p.text_secondary };
+    let text_col = if danger { p.danger } else { p.text_primary };
+    icons::draw_icon(
+        ui.painter(),
+        Pos2::new(rect.left() + 15.0, rect.center().y),
+        icon,
+        14.0,
+        icon_col,
+    );
     ui.painter().text(
-        Pos2::new(rect.left() + 8.0, rect.center().y),
+        Pos2::new(rect.left() + 29.0, rect.center().y),
         Align2::LEFT_CENTER,
         label,
         FontId::proportional(12.5),
-        col,
+        text_col,
     );
     resp.clicked()
 }
