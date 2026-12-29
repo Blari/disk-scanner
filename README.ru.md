@@ -6,15 +6,16 @@
 
 [English](README.md) · **Русский**
 
+[![Release](https://img.shields.io/github/v/release/Blari/disk-scanner?style=flat-square&color=4D7CFF)](https://github.com/Blari/disk-scanner/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-2024-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)](https://github.com/Blari/disk-scanner)
+[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)](https://github.com/Blari/disk-scanner/releases/latest)
 [![Engine](https://img.shields.io/badge/Движок-NTFS%20MFT%20%2B%20Win32%20Parallel-2ED47A?style=flat-square)](#движки-сканирования)
-[![Binary](https://img.shields.io/badge/Портативный%20EXE-~5%20МБ%20(0%20DLL)-5085FF?style=flat-square)](#сборка-и-запуск)
-[![License](https://img.shields.io/badge/License-MIT-8B94A8?style=flat-square)](Cargo.toml)
+[![Binary](https://img.shields.io/badge/Портативный%20EXE-~5%20МБ%20(0%20DLL)-5085FF?style=flat-square)](#скачать)
+[![License](https://img.shields.io/badge/License-MIT-8B94A8?style=flat-square)](LICENSE)
 
 <br/>
 
-<img src="docs/screenshot.png" alt="Scanner — скриншот работающего приложения" width="900"/>
+<img src="docs/screenshot.png" alt="Scanner — тёмная тема" width="900"/>
 
 </div>
 
@@ -25,8 +26,23 @@
 **Scanner** — современное переосмысление классического анализатора диска **Scanner (Steffen Gerlach)**, написанное с нуля на Rust. Приложение строит многоуровневую радиальную диаграмму (Sunburst), позволяя за пару секунд найти самые тяжёлые папки, провалиться в них и безопасно освободить место.
 
 - **Один портативный `.exe` (~5 МБ):** линкуется только со стандартными системными DLL Windows — без установщика и внешних зависимостей.
-- **Нативная типографика и темы:** системный шрифт Segoe UI (`segoeui.ttf` / `segoeuib.ttf`), тёмная и светлая темы.
+- **Тёмная и светлая темы + Lucide Icons:** системный шрифт Segoe UI (`segoeui.ttf` / `segoeuib.ttf`) и встроенные векторные иконки Lucide без мыла на любом DPI.
 - **Компактное дерево на арене:** плоское хранилище узлов со string-slab и интрузивными списками детей — малый расход ОЗУ, мгновенная сортировка, локальное пересканирование подпапки и удаление без повторного обхода всего диска.
+
+## Темы оформления и эволюция дизайна
+
+| Тёмная тема | Светлая тема |
+| :---: | :---: |
+| <img src="docs/screenshot.png" alt="Scanner — тёмная тема" width="430"/> | <img src="docs/screenshot-light.png" alt="Scanner — светлая тема" width="430"/> |
+
+<details>
+<summary>Исходный дизайн-макет → живое приложение на Rust</summary>
+
+| Дизайн-макет | Живое приложение |
+| :---: | :---: |
+| <img src="docs/mockup.jpg" alt="Дизайн-макет интерфейса" width="430"/> | <img src="docs/screenshot.png" alt="Живое приложение на Rust" width="430"/> |
+
+</details>
 
 ## Движки сканирования
 
@@ -34,7 +50,7 @@
 
 | Режим | Когда включается | Как работает |
 | :--- | :--- | :--- |
-| **NTFS MFT** | Корень NTFS-диска + права администратора | Читает экстенты `$MFT` напрямую через `\\.\X:` и `FSCTL_GET_NTFS_VOLUME_DATA`, разбирает фрагментированный `$ATTRIBUTE_LIST` и применяет USA fixup в памяти. Кнопка **`MFT · Админ ⚡`** в шапке перезапускает программу от администратора в один клик. |
+| **NTFS MFT** | Корень NTFS-диска + права администратора | Читает экстенты `$MFT` напрямую через `\\.\X:` и `FSCTL_GET_NTFS_VOLUME_DATA`, разбирает фрагментированный `$ATTRIBUTE_LIST` и применяет USA fixup в памяти. Кнопка **`MFT · Админ`** в шапке перезапускает программу от администратора в один клик. |
 | **Многопоточный Win32** | Обычный запуск, не-NTFS тома или произвольная папка | Параллельный обход (`rayon`) поверх `FindFirstFileExW` (`FindExInfoBasic` + `FIND_FIRST_EX_LARGE_FETCH`) с защитой от зацикливания на junction / reparse points. |
 
 ### Реальные замеры скорости
@@ -44,15 +60,8 @@
 | Цель сканирования | Файлов | Объём | Режим | Время |
 | :--- | ---: | ---: | :--- | ---: |
 | `D:\Work\PC` | 201 212 | 8,3 ГБ | Многопоточный Win32 | **0,12 с** |
-| Весь диск `D:\` | 1 744 280 | 307 ГБ | Многопоточный Win32 | **11,7 с** |
-
-## Макет → Живое приложение на Rust
-
-Сначала был создан дизайн-макет современного интерфейса, а затем он был точно воссоздан на Rust с кастомным векторным рендерингом `egui` и сглаженными дугами sunburst:
-
-| Дизайн-макет | Живое приложение |
-| :---: | :---: |
-| <img src="docs/mockup.jpg" alt="Дизайн-макет интерфейса" width="430"/> | <img src="docs/screenshot.png" alt="Живое приложение на Rust" width="430"/> |
+| Весь диск `D:\` (тёплый кэш) | 1 744 569 | 307 ГБ | Многопоточный Win32 | **5,59 с** |
+| Весь диск `D:\` (холодный кэш) | 1 744 569 | 307 ГБ | Многопоточный Win32 | **12,3 с** |
 
 ## Возможности и управление
 
@@ -76,7 +85,7 @@
 
 ```text
 src/
-├── main.rs            # Точка входа, аргументы CLI, загрузка Segoe UI, иконка приложения
+├── main.rs            # Точка входа, CLI-флаги (--light/--dark), Segoe UI + Lucide, иконка
 ├── tree.rs            # Арена-дерево, string-slab, удаление, замена поддерева, режим «Суммарно»
 ├── win_api.rs         # Win32: диски, проверка/повышение прав (runas), Проводник, терминал, Корзина
 ├── scanner/
@@ -90,6 +99,10 @@ src/
     └── theme.rs       # Тёмная и светлая палитры + 6-семейная цветовая схема
 ```
 
+## Скачать
+
+Готовый портативный `scanner.exe` доступен на странице [Releases](https://github.com/Blari/disk-scanner/releases/latest) — установка не требуется.
+
 ## Сборка и запуск
 
 Требуется установленный Rust под Windows (`x86_64-pc-windows-msvc` или `x86_64-pc-windows-gnu` + MinGW-w64):
@@ -102,12 +115,13 @@ cargo test
 cargo build --release
 ```
 
-Готовый файл появится по пути `target\release\scanner.exe`. Можно сразу указать стартовый диск или папку:
+Готовый файл появится по пути `target\release\scanner.exe`. Необязательные аргументы запуска:
 
 ```powershell
 .\target\release\scanner.exe "D:\Work"
+.\target\release\scanner.exe --light "D:\"
 ```
 
 ## Лицензия
 
-MIT
+[MIT](LICENSE)
