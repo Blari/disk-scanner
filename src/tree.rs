@@ -422,114 +422,161 @@ impl<'a> Iterator for ChildIter<'a> {
     }
 }
 
-/// Format byte sizes in Russian locale with comma decimal separator ("49,9 ГБ", "1,12 ТБ").
-pub fn format_bytes(bytes: u64) -> String {
+use crate::i18n::Lang;
+
+/// Format byte sizes localized for EN ("49.9 GB", "1.12 TB") or RU ("49,9 ГБ", "1,12 ТБ").
+pub fn format_bytes(bytes: u64, lang: Lang) -> String {
     const KB: f64 = 1024.0;
     const MB: f64 = KB * 1024.0;
     const GB: f64 = MB * 1024.0;
     const TB: f64 = GB * 1024.0;
 
+    let (u_b, u_kb, u_mb, u_gb, u_tb) = match lang {
+        Lang::En => ("B", "KB", "MB", "GB", "TB"),
+        Lang::Ru => ("Б", "КБ", "МБ", "ГБ", "ТБ"),
+    };
+
     let b = bytes as f64;
-    if b >= TB {
+    let raw = if b >= TB {
         let v = b / TB;
         if v >= 10.0 {
-            format!("{:.1} ТБ", v).replace('.', ",")
+            format!("{:.1} {}", v, u_tb)
         } else {
-            format!("{:.2} ТБ", v).replace('.', ",")
+            format!("{:.2} {}", v, u_tb)
         }
     } else if b >= GB {
         let v = b / GB;
         if v >= 100.0 {
-            format!("{:.0} ГБ", v)
+            format!("{:.0} {}", v, u_gb)
         } else {
-            format!("{:.1} ГБ", v).replace('.', ",")
+            format!("{:.1} {}", v, u_gb)
         }
     } else if b >= MB {
         let v = b / MB;
         if v >= 100.0 {
-            format!("{:.0} МБ", v)
+            format!("{:.0} {}", v, u_mb)
         } else {
-            format!("{:.1} МБ", v).replace('.', ",")
+            format!("{:.1} {}", v, u_mb)
         }
     } else if b >= KB {
         let v = b / KB;
-        format!("{:.1} КБ", v).replace('.', ",")
+        format!("{:.1} {}", v, u_kb)
     } else {
-        format!("{} Б", bytes)
+        format!("{} {}", bytes, u_b)
+    };
+
+    match lang {
+        Lang::En => raw,
+        Lang::Ru => raw.replace('.', ","),
     }
 }
 
-/// Compact pair for drive cards: e.g. "312 / 476 ГБ" or "1,1 / 1,8 ТБ".
-pub fn format_drive_pair(used: u64, total: u64) -> String {
+/// Compact pair for drive cards: e.g. "312 / 476 GB" or "312 / 476 ГБ".
+pub fn format_drive_pair(used: u64, total: u64, lang: Lang) -> String {
     const GB: f64 = 1024.0 * 1024.0 * 1024.0;
     const TB: f64 = GB * 1024.0;
 
-    if (total as f64) >= TB * 1.5 {
+    let (u_gb, u_tb) = match lang {
+        Lang::En => ("GB", "TB"),
+        Lang::Ru => ("ГБ", "ТБ"),
+    };
+
+    let raw = if (total as f64) >= TB * 1.5 {
         let u = used as f64 / TB;
         let t = total as f64 / TB;
-        format!("{:.1} / {:.1} ТБ", u, t).replace('.', ",")
+        format!("{:.1} / {:.1} {}", u, t, u_tb)
     } else {
         let u = used as f64 / GB;
         let t = total as f64 / GB;
         if t >= 10.0 {
-            format!("{:.0} / {:.0} ГБ", u, t)
+            format!("{:.0} / {:.0} {}", u, t, u_gb)
         } else {
-            format!("{:.1} / {:.1} ГБ", u, t).replace('.', ",")
+            format!("{:.1} / {:.1} {}", u, t, u_gb)
         }
+    };
+
+    match lang {
+        Lang::En => raw,
+        Lang::Ru => raw.replace('.', ","),
     }
 }
 
-/// Format integer with non-breaking-like space thousands separators: "115 241".
-pub fn format_count(n: u64) -> String {
+/// Format integer with locale-appropriate thousands separators: "115,241" (EN) or "115 241" (RU).
+pub fn format_count(n: u64, lang: Lang) -> String {
+    let sep = match lang {
+        Lang::En => ',',
+        Lang::Ru => ' ',
+    };
     let s = n.to_string();
     let bytes = s.as_bytes();
     let mut out = String::with_capacity(s.len() + s.len() / 3);
     for (i, &b) in bytes.iter().enumerate() {
         if i > 0 && (bytes.len() - i) % 3 == 0 {
-            out.push(' ');
+            out.push(sep);
         }
         out.push(b as char);
     }
     out
 }
 
-/// Russian pluralization for files: "1 файл", "2 файла", "115 241 файлов".
-pub fn format_files(n: u64) -> String {
-    let mod100 = n % 100;
-    let mod10 = n % 10;
-    let word = if (11..=14).contains(&mod100) {
-        "файлов"
-    } else if mod10 == 1 {
-        "файл"
-    } else if (2..=4).contains(&mod10) {
-        "файла"
-    } else {
-        "файлов"
+/// Localized pluralization for file counts ("1 file" / "115,241 files" or "1 файл" / "115 241 файл").
+pub fn format_files(n: u64, lang: Lang) -> String {
+    let word = match lang {
+        Lang::En => {
+            if n == 1 {
+                "file"
+            } else {
+                "files"
+            }
+        }
+        Lang::Ru => {
+            let mod100 = n % 100;
+            let mod10 = n % 10;
+            if (11..=14).contains(&mod100) {
+                "файлов"
+            } else if mod10 == 1 {
+                "файл"
+            } else if (2..=4).contains(&mod10) {
+                "файла"
+            } else {
+                "файлов"
+            }
+        }
     };
-    format!("{} {}", format_count(n), word)
+    format!("{} {}", format_count(n, lang), word)
 }
 
-pub fn format_percent(part: u64, total: u64) -> String {
+pub fn format_percent(part: u64, total: u64, lang: Lang) -> String {
     if total == 0 {
         return "0%".to_string();
     }
     let pct = (part as f64 / total as f64) * 100.0;
-    if pct >= 10.0 {
-        format!("{:.1}%", pct).replace('.', ",")
-    } else if pct >= 0.1 {
-        format!("{:.1}%", pct).replace('.', ",")
+    let raw = if pct >= 0.1 {
+        format!("{:.1}%", pct)
     } else if pct > 0.0 {
-        "<0,1%".to_string()
+        "<0.1%".to_string()
     } else {
         "0%".to_string()
+    };
+    match lang {
+        Lang::En => raw,
+        Lang::Ru => raw.replace('.', ","),
     }
 }
 
-pub fn format_duration(secs: f64) -> String {
-    if secs < 10.0 {
-        format!("{:.2} с", secs).replace('.', ",")
+pub fn format_duration(secs: f64, lang: Lang) -> String {
+    let unit = match lang {
+        Lang::En => "s",
+        Lang::Ru => "с",
+    };
+    let raw = if secs < 10.0 {
+        format!("{:.2} {}", secs, unit)
     } else {
-        format!("{:.1} с", secs).replace('.', ",")
+        format!("{:.1} {}", secs, unit)
+    };
+    match lang {
+        Lang::En => raw,
+        Lang::Ru => raw.replace('.', ","),
     }
 }
 
@@ -538,15 +585,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_formatting_ru() {
-        assert_eq!(format_bytes(512), "512 Б");
-        assert_eq!(format_bytes(1024 * 1024 * 50), "50,0 МБ");
-        assert_eq!(format_bytes(10_844_792_422), "10,1 ГБ");
-        assert_eq!(format_files(1), "1 файл");
-        assert_eq!(format_files(2), "2 файла");
-        assert_eq!(format_files(11), "11 файлов");
-        assert_eq!(format_files(115_241), "115 241 файл");
-        assert_eq!(format_files(412_890), "412 890 файлов");
+    fn test_formatting_ru_and_en() {
+        assert_eq!(format_bytes(512, Lang::Ru), "512 Б");
+        assert_eq!(format_bytes(512, Lang::En), "512 B");
+        assert_eq!(format_bytes(1024 * 1024 * 50, Lang::Ru), "50,0 МБ");
+        assert_eq!(format_bytes(1024 * 1024 * 50, Lang::En), "50.0 MB");
+        assert_eq!(format_bytes(10_844_792_422, Lang::Ru), "10,1 ГБ");
+        assert_eq!(format_bytes(10_844_792_422, Lang::En), "10.1 GB");
+        assert_eq!(format_files(1, Lang::Ru), "1 файл");
+        assert_eq!(format_files(1, Lang::En), "1 file");
+        assert_eq!(format_files(2, Lang::Ru), "2 файла");
+        assert_eq!(format_files(11, Lang::Ru), "11 файлов");
+        assert_eq!(format_files(115_241, Lang::Ru), "115 241 файл");
+        assert_eq!(format_files(115_241, Lang::En), "115,241 files");
+        assert_eq!(format_files(412_890, Lang::Ru), "412 890 файлов");
     }
 
     #[test]

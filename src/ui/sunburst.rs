@@ -3,6 +3,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use eframe::egui::epaint::{Mesh, Vertex, WHITE_UV};
 use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Shape, Stroke};
 
+use crate::i18n::Lang;
 use crate::tree::{format_bytes, format_files, NodeId, ScanTree};
 use crate::ui::theme::{sunburst_color, Palette};
 
@@ -380,6 +381,7 @@ pub fn paint_sunburst(
     focus_node: NodeId,
     hovered: Option<HitTarget>,
     palette: &Palette,
+    lang: Lang,
 ) {
     // 1. Subtle outer capacity boundary ring (matching mockup)
     painter.circle_stroke(
@@ -485,15 +487,19 @@ pub fn paint_sunburst(
     // 6. Center Hub labels (Name, Large Size, File count)
     let node = tree.node(focus_node);
     let raw_title = if focus_node == tree.root {
-        tree.display_root.trim_end_matches('\\')
+        if tree.is_combined {
+            lang.combined()
+        } else {
+            tree.display_root.trim_end_matches('\\')
+        }
     } else {
         tree.name(focus_node)
     };
     let max_chars = ((frame.hub_radius * 1.72) / 6.6).max(8.0) as usize;
     let title = truncate_ellipsis(raw_title, max_chars);
 
-    let size_text = format_bytes(node.size);
-    let files_text = format_files(node.file_count);
+    let size_text = format_bytes(node.size, lang);
+    let files_text = format_files(node.file_count, lang);
 
     let title_font_size = (frame.hub_radius * 0.165).clamp(11.0, 14.5);
     let size_font_size = (frame.hub_radius * 0.34).clamp(17.0, 29.0);
@@ -523,6 +529,7 @@ pub fn paint_sunburst(
 }
 
 /// Draw a sleek animated scanning ring when a scan is running.
+#[allow(clippy::too_many_arguments)]
 pub fn paint_scanning_ring(
     painter: &Painter,
     center: Pos2,
@@ -533,6 +540,7 @@ pub fn paint_scanning_ring(
     bytes: u64,
     using_mft: bool,
     palette: &Palette,
+    lang: Lang,
 ) {
     let hub_r = (outer_radius * 0.28).clamp(58.0, 128.0);
     let track_r = hub_r + 22.0;
@@ -573,14 +581,14 @@ pub fn paint_scanning_ring(
     painter.text(
         Pos2::new(center.x, center.y + 2.0),
         Align2::CENTER_CENTER,
-        format_bytes(bytes),
+        format_bytes(bytes, lang),
         FontId::new(24.0, FontFamily::Name("bold".into())),
         palette.text_primary,
     );
     painter.text(
         Pos2::new(center.x, center.y + 28.0),
         Align2::CENTER_CENTER,
-        format_files(files),
+        format_files(files, lang),
         FontId::proportional(12.0),
         palette.text_muted,
     );

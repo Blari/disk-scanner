@@ -7,6 +7,7 @@
 [English](README.md) · **Русский**
 
 [![Release](https://img.shields.io/github/v/release/Blari/disk-scanner?style=flat-square&color=4D7CFF)](https://github.com/Blari/disk-scanner/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Blari/disk-scanner/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Blari/disk-scanner/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/Rust-2024-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)](https://github.com/Blari/disk-scanner/releases/latest)
 [![Engine](https://img.shields.io/badge/Движок-NTFS%20MFT%20%2B%20Win32%20Parallel-2ED47A?style=flat-square)](#движки-сканирования)
@@ -26,7 +27,7 @@
 **Scanner** — современное переосмысление классического анализатора диска **Scanner (Steffen Gerlach)**, написанное с нуля на Rust. Приложение строит многоуровневую радиальную диаграмму (Sunburst), позволяя за пару секунд найти самые тяжёлые папки, провалиться в них и безопасно освободить место.
 
 - **Один портативный `.exe` (~5 МБ):** линкуется только со стандартными системными DLL Windows — без установщика и внешних зависимостей.
-- **Тёмная и светлая темы + Lucide Icons:** системный шрифт Segoe UI (`segoeui.ttf` / `segoeuib.ttf`) и встроенные векторные иконки Lucide без мыла на любом DPI.
+- **Тёмная и светлая темы + EN / RU + Lucide Icons:** автоопределение языка Windows, переключатель `RU`/`EN` в шапке, системный шрифт Segoe UI и встроенные векторные иконки Lucide без мыла на любом DPI.
 - **Компактное дерево на арене:** плоское хранилище узлов со string-slab и интрузивными списками детей — малый расход ОЗУ, мгновенная сортировка, локальное пересканирование подпапки и удаление без повторного обхода всего диска.
 
 ## Темы оформления и эволюция дизайна
@@ -60,7 +61,7 @@
 | Цель сканирования | Файлов | Объём | Режим | Время |
 | :--- | ---: | ---: | :--- | ---: |
 | `D:\Work\PC` | 201 212 | 8,3 ГБ | Многопоточный Win32 | **0,12 с** |
-| Весь диск `D:\` (тёплый кэш) | 1 744 569 | 307 ГБ | Многопоточный Win32 | **5,59 с** |
+| Весь диск `D:\` (тёплый кэш) | 1 744 768 | 307 ГБ | Многопоточный Win32 | **3,20 с** |
 | Весь диск `D:\` (холодный кэш) | 1 744 569 | 307 ГБ | Многопоточный Win32 | **12,3 с** |
 
 ## Возможности и управление
@@ -85,7 +86,8 @@
 
 ```text
 src/
-├── main.rs            # Точка входа, CLI-флаги (--light/--dark), Segoe UI + Lucide, иконка
+├── main.rs            # Точка входа, CLI-флаги (--light/--dark, --lang), шрифты, иконка
+├── i18n.rs            # Локализация EN / RU и автоопределение языка Windows
 ├── tree.rs            # Арена-дерево, string-slab, удаление, замена поддерева, режим «Суммарно»
 ├── win_api.rs         # Win32: диски, проверка/повышение прав (runas), Проводник, терминал, Корзина
 ├── scanner/
@@ -101,7 +103,7 @@ src/
 
 ## Скачать
 
-Готовый портативный `scanner.exe` доступен на странице [Releases](https://github.com/Blari/disk-scanner/releases/latest) — установка не требуется.
+Готовый портативный `scanner.exe` (собирается автоматически через GitHub Actions прямо из исходников, с контрольной суммой SHA-256) доступен на странице [Releases](https://github.com/Blari/disk-scanner/releases/latest) — установка не требуется.
 
 ## Сборка и запуск
 
@@ -119,7 +121,7 @@ cargo build --release
 
 ```powershell
 .\target\release\scanner.exe "D:\Work"
-.\target\release\scanner.exe --light "D:\"
+.\target\release\scanner.exe --light --lang ru "D:\"
 ```
 
 ## Лицензия

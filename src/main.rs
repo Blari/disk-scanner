@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod i18n;
 mod scanner;
 mod tree;
 mod ui;
@@ -14,12 +15,27 @@ use eframe::egui::{self, FontData, FontDefinitions, FontFamily, IconData, Viewpo
 fn main() -> eframe::Result<()> {
     let mut initial_path: Option<PathBuf> = None;
     let mut initial_theme = ui::theme::ThemeMode::Dark;
+    let mut initial_lang = i18n::Lang::detect_system();
 
-    for arg in std::env::args_os().skip(1) {
+    let mut args = std::env::args_os().skip(1);
+    while let Some(arg) = args.next() {
         if arg == "--light" {
             initial_theme = ui::theme::ThemeMode::Light;
         } else if arg == "--dark" {
             initial_theme = ui::theme::ThemeMode::Dark;
+        } else if arg == "--lang" {
+            if let Some(val) = args.next() {
+                let s = val.to_string_lossy().to_ascii_lowercase();
+                if s == "en" {
+                    initial_lang = i18n::Lang::En;
+                } else if s == "ru" {
+                    initial_lang = i18n::Lang::Ru;
+                }
+            }
+        } else if arg == "--en" {
+            initial_lang = i18n::Lang::En;
+        } else if arg == "--ru" {
+            initial_lang = i18n::Lang::Ru;
         } else {
             let p = PathBuf::from(arg);
             if p.exists() {
@@ -33,7 +49,7 @@ fn main() -> eframe::Result<()> {
         viewport: ViewportBuilder::default()
             .with_title("Scanner")
             .with_inner_size([1160.0, 740.0])
-            .with_min_inner_size([820.0, 540.0])
+            .with_min_inner_size([840.0, 540.0])
             .with_decorations(false)
             .with_icon(Arc::new(icon)),
         ..Default::default()
@@ -44,7 +60,11 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| {
             setup_fonts(&cc.egui_ctx);
-            Ok(Box::new(ui::ScannerApp::new(initial_path, initial_theme)))
+            Ok(Box::new(ui::ScannerApp::new(
+                initial_path,
+                initial_theme,
+                initial_lang,
+            )))
         }),
     )
 }

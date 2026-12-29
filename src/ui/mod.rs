@@ -12,6 +12,7 @@ use eframe::egui::{
     ViewportCommand,
 };
 
+use crate::i18n::Lang;
 use crate::scanner::{self, ActiveScan, ScanMethod, ScanTarget};
 use crate::tree::{
     format_bytes, format_drive_pair, format_duration, format_files, format_percent, NodeId,
@@ -52,6 +53,7 @@ pub struct ScannerApp {
     drives: Vec<DriveInfo>,
     is_elevated: bool,
     theme_mode: ThemeMode,
+    lang: Lang,
 
     active_view: ActiveView,
     cache: HashMap<PathBuf, CachedScan>,
@@ -76,7 +78,7 @@ pub struct ScannerApp {
 }
 
 impl ScannerApp {
-    pub fn new(initial_path: Option<PathBuf>, initial_theme: ThemeMode) -> Self {
+    pub fn new(initial_path: Option<PathBuf>, initial_theme: ThemeMode, initial_lang: Lang) -> Self {
         let drives = win_api::list_drives();
         let is_elevated = win_api::is_elevated();
 
@@ -110,6 +112,7 @@ impl ScannerApp {
             drives,
             is_elevated,
             theme_mode: initial_theme,
+            lang: initial_lang,
             active_view: initial_view,
             cache: HashMap::new(),
             combined_cache: None,
@@ -241,7 +244,7 @@ impl ScannerApp {
         self.cancel_active_scan();
         self.active_scan = Some(scanner::start_scan(
             ScanTarget::AllDrives(fixed_paths),
-            "Суммарно".to_string(),
+            self.lang.combined().to_string(),
             self.is_elevated,
         ));
     }
@@ -393,7 +396,11 @@ impl ScannerApp {
                 self.drives = win_api::list_drives();
                 self.hovered = None;
                 self.toast_msg = Some((
-                    format!("Перемещено в Корзину: {}", format_bytes(del.size)),
+                    format!(
+                        "{} {}",
+                        self.lang.toast_deleted_prefix(),
+                        format_bytes(del.size, self.lang)
+                    ),
                     now + 3.5,
                 ));
             }
@@ -617,7 +624,7 @@ impl ScannerApp {
                             12.0,
                             p.badge_green_fg,
                         );
-                        resp.on_hover_text("Активно прямое чтение NTFS MFT с правами администратора");
+                        resp.on_hover_text(self.lang.mft_active_tip());
                     } else {
                         let (pill_rect, resp) = ui.allocate_exact_size(Vec2::new(112.0, 22.0), Sense::click());
                         let fill = if resp.hovered() {
@@ -635,7 +642,7 @@ impl ScannerApp {
                         ui.painter().text(
                             Pos2::new(pill_rect.left() + 8.0, pill_rect.center().y),
                             Align2::LEFT_CENTER,
-                            "MFT · Админ",
+                            self.lang.mft_elevate_label(),
                             FontId::proportional(11.0),
                             p.badge_blue_fg,
                         );
@@ -650,7 +657,7 @@ impl ScannerApp {
                             ctx.set_cursor_icon(CursorIcon::PointingHand);
                         }
                         if resp
-                            .on_hover_text("Перезапустить от имени администратора для мгновенного сканирования NTFS MFT")
+                            .on_hover_text(self.lang.mft_elevate_tip())
                             .clicked()
                         {
                             let cur_path = self.current_tree.as_ref().and_then(|t| {
@@ -660,7 +667,11 @@ impl ScannerApp {
                                     Some(t.root_path.clone())
                                 }
                             });
-                            if win_api::relaunch_as_admin(cur_path.as_deref()) {
+                            if win_api::relaunch_as_admin(
+                                cur_path.as_deref(),
+                                self.lang.cli_code(),
+                                self.theme_mode == ThemeMode::Light,
+                            ) {
                                 ctx.send_viewport_cmd(ViewportCommand::Close);
                             }
                         }
@@ -668,7 +679,7 @@ impl ScannerApp {
 
                     // RIGHT CONTROLS + CENTER BREADCRUMB
                     // Measure right side width so breadcrumb centers neatly in remaining area
-                    let right_controls_w = 242.0;
+                    let right_controls_w = 278.0;
                     let avail = (ui.available_width() - right_controls_w).max(140.0);
 
                     // Center breadcrumb pill
@@ -799,7 +810,7 @@ impl ScannerApp {
                         ui.painter().text(
                             folder_r.center(),
                             Align2::CENTER_CENTER,
-                            "Папка...",
+                            self.lang.folder_btn(),
                             FontId::proportional(12.5),
                             p.text_primary,
                         );
@@ -807,7 +818,7 @@ impl ScannerApp {
                             ctx.set_cursor_icon(CursorIcon::PointingHand);
                         }
                         if folder_resp
-                            .on_hover_text("Выбрать произвольную папку для сканирования")
+                            .on_hover_text(self.lang.folder_btn_tip())
                             .clicked()
                         {
                             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
@@ -850,13 +861,51 @@ impl ScannerApp {
                             ctx.set_cursor_icon(CursorIcon::PointingHand);
                         }
                         if theme_resp
-                            .on_hover_text("Переключить светлую / тёмную тему")
+                            .on_hover_text(self.lang.theme_toggle_tip())
                             .clicked()
                         {
                             self.theme_mode = match self.theme_mode {
                                 ThemeMode::Dark => ThemeMode::Light,
                                 ThemeMode::Light => ThemeMode::Dark,
                             };
+                            ctx.request_repaint();
+                        }
+
+                        ui.add_space(4.0);
+
+                        // Language toggle button (EN / RU)
+                        let (lang_r, lang_resp) =
+                            ui.allocate_exact_size(Vec2::new(32.0, 30.0), Sense::click());
+                        ui.painter().rect_filled(
+                            lang_r,
+                            CornerRadius::same(7),
+                            if lang_resp.hovered() {
+                                p.bg_card_hover
+                            } else {
+                                p.bg_card
+                            },
+                        );
+                        ui.painter().rect_stroke(
+                            lang_r,
+                            CornerRadius::same(7),
+                            Stroke::new(1.0_f32, p.border_card),
+                            StrokeKind::Inside,
+                        );
+                        ui.painter().text(
+                            lang_r.center(),
+                            Align2::CENTER_CENTER,
+                            self.lang.code(),
+                            FontId::new(11.0, FontFamily::Name("bold".into())),
+                            p.text_secondary,
+                        );
+                        if lang_resp.hovered() {
+                            ctx.set_cursor_icon(CursorIcon::PointingHand);
+                        }
+                        if lang_resp
+                            .on_hover_text(self.lang.lang_toggle_tip())
+                            .clicked()
+                        {
+                            self.lang = self.lang.toggle();
                             ctx.request_repaint();
                         }
                     });
@@ -869,8 +918,8 @@ impl ScannerApp {
             let text = self
                 .active_scan
                 .as_ref()
-                .map(|s| format!("Сканирование {}...", s.label))
-                .unwrap_or_else(|| "Выберите диск или папку".to_string());
+                .map(|s| format!("{} {}...", self.lang.scanning_prefix(), s.label))
+                .unwrap_or_else(|| self.lang.select_drive_prompt().to_string());
             ui.label(RichText::new(text).size(12.5).color(p.text_muted));
             return;
         };
@@ -932,7 +981,12 @@ impl ScannerApp {
                 ui.label(RichText::new("›").size(12.5).color(p.text_muted));
             }
             let is_last = idx + 1 == visible.len() && !is_free_hover;
-            let short = sunburst::truncate_ellipsis(label, 24);
+            let display_label = if *nid == tree.root && tree.is_combined {
+                self.lang.combined()
+            } else {
+                label.as_str()
+            };
+            let short = sunburst::truncate_ellipsis(display_label, 24);
             let is_dir = tree.node(*nid).is_dir();
             let text_col = if is_last {
                 p.text_primary
@@ -954,7 +1008,7 @@ impl ScannerApp {
         if is_free_hover {
             ui.label(RichText::new("›").size(12.5).color(p.text_muted));
             ui.label(
-                RichText::new("Свободное место")
+                RichText::new(self.lang.free_space())
                     .size(12.5)
                     .color(p.text_primary),
             );
@@ -984,9 +1038,9 @@ impl ScannerApp {
                     ],
                     Stroke::new(1.0_f32, p.border_subtle),
                 );
-                // Top section: ДИСКИ + drive cards + Суммарно
+                // Top section: DRIVES + drive cards + Combined
                 ui.label(
-                    RichText::new("ДИСКИ")
+                    RichText::new(self.lang.drives_heading())
                         .size(10.5)
                         .strong()
                         .color(p.text_muted),
@@ -1040,7 +1094,8 @@ impl ScannerApp {
                                 FontId::new(13.5, FontFamily::Name("bold".into())),
                                 p.text_primary,
                             );
-                            let pair_text = format_drive_pair(drive.used_bytes(), drive.total_bytes);
+                            let pair_text =
+                                format_drive_pair(drive.used_bytes(), drive.total_bytes, self.lang);
                             ui.painter().text(
                                 Pos2::new(card_rect.right() - 12.0, card_rect.top() + 17.0),
                                 Align2::RIGHT_CENTER,
@@ -1077,20 +1132,22 @@ impl ScannerApp {
                             }
                             let tip = if drive.label.is_empty() {
                                 format!(
-                                    "{}:\\ ({}{}) · Свободно {}",
+                                    "{}:\\ ({}{}) · {} {}",
                                     drive.letter,
                                     drive.fs_name,
                                     if drive.is_ntfs() && self.is_elevated { " · MFT" } else { "" },
-                                    format_bytes(drive.free_bytes)
+                                    self.lang.free_space_short(),
+                                    format_bytes(drive.free_bytes, self.lang)
                                 )
                             } else {
                                 format!(
-                                    "{} ({}:\\ · {}{}) · Свободно {}",
+                                    "{} ({}:\\ · {}{}) · {} {}",
                                     drive.label,
                                     drive.letter,
                                     drive.fs_name,
                                     if drive.is_ntfs() && self.is_elevated { " · MFT" } else { "" },
-                                    format_bytes(drive.free_bytes)
+                                    self.lang.free_space_short(),
+                                    format_bytes(drive.free_bytes, self.lang)
                                 )
                             };
                             if resp.on_hover_text(tip).clicked() {
@@ -1152,14 +1209,14 @@ impl ScannerApp {
                         ui.painter().text(
                             Pos2::new(comb_r.left() + 34.0, comb_r.center().y),
                             Align2::LEFT_CENTER,
-                            "Суммарно",
+                            self.lang.combined(),
                             FontId::proportional(13.0),
                             p.text_primary,
                         );
                         ui.painter().text(
                             Pos2::new(comb_r.right() - 12.0, comb_r.center().y),
                             Align2::RIGHT_CENTER,
-                            format_bytes(total_used_fixed),
+                            format_bytes(total_used_fixed, self.lang),
                             FontId::proportional(12.0),
                             p.text_secondary,
                         );
@@ -1167,7 +1224,7 @@ impl ScannerApp {
                             ctx.set_cursor_icon(CursorIcon::PointingHand);
                         }
                         if comb_resp
-                            .on_hover_text("Объединённая диаграмма по всем локальным дискам")
+                            .on_hover_text(self.lang.combined_tooltip())
                             .clicked()
                         {
                             self.select_combined(false);
@@ -1185,10 +1242,10 @@ impl ScannerApp {
 
                     ui.add_space(10.0);
 
-                    // Ring depth row: "Глубина колец   [-]  6  [+]"
+                    // Ring depth row
                     ui.horizontal(|ui| {
                         ui.label(
-                            RichText::new("Глубина колец")
+                            RichText::new(self.lang.ring_depth())
                                 .size(12.0)
                                 .color(p.text_secondary),
                         );
@@ -1296,7 +1353,7 @@ impl ScannerApp {
             ui.painter().text(
                 card_rect.center(),
                 Align2::CENTER_CENTER,
-                "Ожидание данных...",
+                self.lang.waiting_data(),
                 FontId::proportional(12.0),
                 p.text_muted,
             );
@@ -1314,7 +1371,11 @@ impl ScannerApp {
             Some(HitTarget::Node(id)) => {
                 let n = tree.node(id);
                 let name = if id == tree.root {
-                    tree.display_root.trim_end_matches('\\').to_string()
+                    if tree.is_combined {
+                        self.lang.combined().to_string()
+                    } else {
+                        tree.display_root.trim_end_matches('\\').to_string()
+                    }
                 } else {
                     tree.name(id).to_string()
                 };
@@ -1323,25 +1384,29 @@ impl ScannerApp {
                     .map(|pb| pb.to_string_lossy().into_owned())
                     .unwrap_or_else(|| name.clone());
                 let sub = if n.is_dir() {
-                    format_files(n.file_count)
+                    format_files(n.file_count, self.lang)
                 } else {
-                    "Файл".to_string()
+                    self.lang.file_kind().to_string()
                 };
-                (name, n.size, sub, format_percent(n.size, denom), tip)
+                (name, n.size, sub, format_percent(n.size, denom, self.lang), tip)
             }
             Some(HitTarget::FreeSpace) => {
                 let free = tree.free_space.unwrap_or(0);
                 (
-                    "Свободное место".to_string(),
+                    self.lang.free_space().to_string(),
                     free,
-                    "Доступно на диске".to_string(),
-                    format_percent(free, denom),
-                    "Свободное пространство".to_string(),
+                    self.lang.free_space_available().to_string(),
+                    format_percent(free, denom, self.lang),
+                    self.lang.free_space().to_string(),
                 )
             }
             _ => {
                 let name = if self.focus_node == tree.root {
-                    tree.display_root.trim_end_matches('\\').to_string()
+                    if tree.is_combined {
+                        self.lang.combined().to_string()
+                    } else {
+                        tree.display_root.trim_end_matches('\\').to_string()
+                    }
                 } else {
                     tree.name(self.focus_node).to_string()
                 };
@@ -1352,8 +1417,8 @@ impl ScannerApp {
                 (
                     name,
                     focus.size,
-                    format_files(focus.file_count),
-                    format_percent(focus.size, denom),
+                    format_files(focus.file_count, self.lang),
+                    format_percent(focus.size, denom, self.lang),
                     tip,
                 )
             }
@@ -1370,7 +1435,7 @@ impl ScannerApp {
         ui.painter().text(
             Pos2::new(card_rect.left() + pad_x, card_rect.top() + 43.0),
             Align2::LEFT_CENTER,
-            format_bytes(size_bytes),
+            format_bytes(size_bytes, self.lang),
             FontId::new(18.5, FontFamily::Name("bold".into())),
             p.text_primary,
         );
@@ -1424,15 +1489,20 @@ impl ScannerApp {
                         let files = scan.progress.files_scanned.load(Ordering::Relaxed);
                         let bytes = scan.progress.bytes_scanned.load(Ordering::Relaxed);
                         let elapsed = scan.started_at.elapsed().as_secs_f64();
-                        let mode_tag = if scan.using_mft { "NTFS MFT" } else { "Многопоточный" };
+                        let mode_tag = if scan.using_mft {
+                            self.lang.method_label(ScanMethod::NtfsMft)
+                        } else {
+                            self.lang.method_label(ScanMethod::ParallelWalk)
+                        };
                         ui.label(
                             RichText::new(format!(
-                                "Сканирование {} ({}) · {} · {} · {}",
+                                "{} {} ({}) · {} · {} · {}",
+                                self.lang.scanning_prefix(),
                                 scan.label,
                                 mode_tag,
-                                format_duration(elapsed),
-                                format_files(files),
-                                format_bytes(bytes)
+                                format_duration(elapsed, self.lang),
+                                format_files(files, self.lang),
+                                format_bytes(bytes, self.lang)
                             ))
                             .size(11.5)
                             .color(p.text_secondary),
@@ -1441,7 +1511,7 @@ impl ScannerApp {
                         if ui
                             .add(
                                 egui::Button::new(
-                                    RichText::new("Отмена").size(11.0).color(p.danger),
+                                    RichText::new(self.lang.cancel()).size(11.0).color(p.danger),
                                 )
                                 .fill(Color32::TRANSPARENT)
                                 .stroke(Stroke::NONE),
@@ -1461,16 +1531,17 @@ impl ScannerApp {
                     } else if let Some(secs) = self.last_elapsed {
                         ui.label(
                             RichText::new(format!(
-                                "Готово · {} ({})",
-                                format_duration(secs),
-                                self.current_method.label()
+                                "{} · {} ({})",
+                                self.lang.ready(),
+                                format_duration(secs, self.lang),
+                                self.lang.method_label(self.current_method)
                             ))
                             .size(11.5)
                             .color(p.text_muted),
                         );
                     } else {
                         ui.label(
-                            RichText::new("Готово")
+                            RichText::new(self.lang.ready())
                                 .size(11.5)
                                 .color(p.text_muted),
                         );
@@ -1478,7 +1549,7 @@ impl ScannerApp {
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(
-                            RichText::new("Проводник (ПКМ) · Клик — внутрь · Центр — назад")
+                            RichText::new(self.lang.status_hint())
                                 .size(11.5)
                                 .color(p.text_muted),
                         );
@@ -1516,6 +1587,7 @@ impl ScannerApp {
                         bytes,
                         scan.using_mft,
                         p,
+                        self.lang,
                     );
                 } else if let Some(tree) = &self.current_tree {
                     let frame: SunburstFrame = sunburst::build_sunburst_layout(
@@ -1553,6 +1625,7 @@ impl ScannerApp {
                         self.focus_node,
                         self.hovered,
                         p,
+                        self.lang,
                     );
 
                     // Handle Left Click
@@ -1597,7 +1670,7 @@ impl ScannerApp {
                     ui.painter().text(
                         center,
                         Align2::CENTER_CENTER,
-                        "Выберите диск слева или нажмите «Папка...»",
+                        self.lang.empty_canvas_prompt(),
                         FontId::proportional(14.0),
                         p.text_muted,
                     );
@@ -1645,9 +1718,9 @@ impl ScannerApp {
                                 true,
                                 false,
                                 if self.show_free_space {
-                                    "Учитывать свободное место (вкл.)"
+                                    self.lang.dock_free_on()
                                 } else {
-                                    "Заполнить 360° без свободного места"
+                                    self.lang.dock_free_off()
                                 },
                                 |painter, c, col| icons::draw_icon(painter, c, Icon::ChartPie, 17.5, col),
                             );
@@ -1663,7 +1736,7 @@ impl ScannerApp {
                                 false,
                                 can_go_up,
                                 false,
-                                "На уровень выше (Alt+↑)",
+                                self.lang.dock_up(),
                                 |painter, c, col| icons::draw_icon(painter, c, Icon::FolderUp, 17.5, col),
                             ) {
                                 self.navigate_up();
@@ -1677,7 +1750,7 @@ impl ScannerApp {
                                 false,
                                 can_go_back,
                                 false,
-                                "Назад (Backspace)",
+                                self.lang.dock_back(),
                                 |painter, c, col| icons::draw_icon(painter, c, Icon::ArrowLeft, 17.5, col),
                             ) {
                                 self.navigate_back();
@@ -1691,7 +1764,7 @@ impl ScannerApp {
                                 false,
                                 self.active_scan.is_none(),
                                 false,
-                                "Пересканировать (F5)",
+                                self.lang.dock_rescan(),
                                 |painter, c, col| icons::draw_icon(painter, c, Icon::RefreshCw, 16.5, col),
                             ) {
                                 self.rescan_current();
@@ -1715,9 +1788,9 @@ impl ScannerApp {
                                 can_delete_focus,
                                 true,
                                 if can_delete_focus {
-                                    "Удалить текущую папку в Корзину"
+                                    self.lang.dock_delete_enabled()
                                 } else {
-                                    "Зайдите в папку или нажмите ПКМ по сектору для удаления"
+                                    self.lang.dock_delete_disabled()
                                 },
                                 |painter, c, col| icons::draw_icon(painter, c, Icon::Trash2, 17.0, col),
                             ) {
@@ -1746,7 +1819,11 @@ impl ScannerApp {
 
         let is_dir = tree.node(node_id).is_dir();
         let name = if node_id == tree.root {
-            tree.display_root.clone()
+            if tree.is_combined {
+                self.lang.combined().to_string()
+            } else {
+                tree.display_root.clone()
+            }
         } else {
             tree.name(node_id).to_string()
         };
@@ -1788,7 +1865,7 @@ impl ScannerApp {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 ui.add_space(6.0);
                                 ui.label(
-                                    RichText::new(format_bytes(size))
+                                    RichText::new(format_bytes(size, self.lang))
                                         .size(11.0)
                                         .color(p.text_muted),
                                 );
@@ -1803,19 +1880,19 @@ impl ScannerApp {
                         );
                         ui.add_space(4.0);
 
-                        if is_dir && node_id != self.focus_node && menu_item(ui, p, Icon::FolderOpen, "Перейти внутрь", false) {
+                        if is_dir && node_id != self.focus_node && menu_item(ui, p, Icon::FolderOpen, self.lang.menu_open_inside(), false) {
                             action = Some(1);
                         }
-                        if full_path.is_some() && menu_item(ui, p, Icon::ExternalLink, "Открыть в Проводнике", false) {
+                        if full_path.is_some() && menu_item(ui, p, Icon::ExternalLink, self.lang.menu_open_explorer(), false) {
                             action = Some(2);
                         }
-                        if full_path.is_some() && menu_item(ui, p, Icon::Terminal, "Открыть терминал здесь", false) {
+                        if full_path.is_some() && menu_item(ui, p, Icon::Terminal, self.lang.menu_open_terminal(), false) {
                             action = Some(3);
                         }
-                        if full_path.is_some() && menu_item(ui, p, Icon::Copy, "Копировать путь", false) {
+                        if full_path.is_some() && menu_item(ui, p, Icon::Copy, self.lang.menu_copy_path(), false) {
                             action = Some(4);
                         }
-                        if is_dir && full_path.is_some() && menu_item(ui, p, Icon::RefreshCw, "Пересканировать папку", false) {
+                        if is_dir && full_path.is_some() && menu_item(ui, p, Icon::RefreshCw, self.lang.menu_rescan_folder(), false) {
                             action = Some(5);
                         }
                         if can_delete {
@@ -1829,7 +1906,7 @@ impl ScannerApp {
                                 Stroke::new(1.0_f32, p.border_subtle),
                             );
                             ui.add_space(3.0);
-                            if menu_item(ui, p, Icon::Trash2, "Удалить в Корзину", true) {
+                            if menu_item(ui, p, Icon::Trash2, self.lang.menu_delete_bin(), true) {
                                 action = Some(6);
                             }
                         }
@@ -1862,8 +1939,10 @@ impl ScannerApp {
                 4 => {
                     if let Some(fp) = full_path {
                         ctx.copy_text(fp.to_string_lossy().into_owned());
-                        self.toast_msg =
-                            Some(("Путь скопирован в буфер обмена".to_string(), ctx.input(|i| i.time) + 2.5));
+                        self.toast_msg = Some((
+                            self.lang.toast_copied().to_string(),
+                            ctx.input(|i| i.time) + 2.5,
+                        ));
                     }
                 }
                 5 => self.rescan_subtree(node_id),
@@ -1877,10 +1956,10 @@ impl ScannerApp {
         let Some(del) = &self.pending_delete else {
             return;
         };
-        let kind = if del.is_dir { "папку" } else { "файл" };
+        let title_str = self.lang.confirm_delete_title(del.is_dir);
         let path_str = del.path.to_string_lossy().into_owned();
-        let size_str = format_bytes(del.size);
-        let files_str = format_files(del.files);
+        let size_str = format_bytes(del.size, self.lang);
+        let files_str = format_files(del.files, self.lang);
 
         // Backdrop scrim
         let screen = ctx.screen_rect();
@@ -1914,7 +1993,7 @@ impl ScannerApp {
             )
             .show(ctx, |ui| {
                 ui.label(
-                    RichText::new(format!("Переместить {} в Корзину?", kind))
+                    RichText::new(title_str)
                         .size(16.0)
                         .strong()
                         .color(p.text_primary),
@@ -1942,7 +2021,7 @@ impl ScannerApp {
                 ui.add_space(16.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let del_btn = egui::Button::new(
-                        RichText::new("Удалить в Корзину")
+                        RichText::new(self.lang.menu_delete_bin())
                             .size(12.5)
                             .strong()
                             .color(Color32::WHITE),
@@ -1955,7 +2034,7 @@ impl ScannerApp {
                     }
                     ui.add_space(8.0);
                     let cancel_btn = egui::Button::new(
-                        RichText::new("Отмена").size(12.5).color(p.text_primary),
+                        RichText::new(self.lang.cancel()).size(12.5).color(p.text_primary),
                     )
                     .fill(p.bg_card)
                     .stroke(Stroke::new(1.0_f32, p.border_card))

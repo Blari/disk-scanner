@@ -17,16 +17,6 @@ pub enum ScanMethod {
     Combined,
 }
 
-impl ScanMethod {
-    pub fn label(&self) -> &'static str {
-        match self {
-            ScanMethod::NtfsMft => "NTFS MFT",
-            ScanMethod::ParallelWalk => "Многопоточный",
-            ScanMethod::Combined => "Суммарно",
-        }
-    }
-}
-
 pub struct ScanProgress {
     pub files_scanned: AtomicU64,
     pub bytes_scanned: AtomicU64,

@@ -208,27 +208,31 @@ pub fn is_elevated() -> bool {
     }
 }
 
-pub fn relaunch_as_admin(target_path: Option<&Path>) -> bool {
+pub fn relaunch_as_admin(
+    target_path: Option<&Path>,
+    lang_flag: &str,
+    light_mode: bool,
+) -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
     let verb = str_to_wide_null("runas");
     let file = to_wide_null(exe.as_os_str());
-    let params = target_path.map(|p| {
-        let s = format!("\"{}\"", p.to_string_lossy());
-        str_to_wide_null(&s)
-    });
-    let params_ptr = params
-        .as_ref()
-        .map(|v| v.as_ptr())
-        .unwrap_or(std::ptr::null());
+    let mut args = format!("--lang {}", lang_flag);
+    if light_mode {
+        args.push_str(" --light");
+    }
+    if let Some(p) = target_path {
+        args.push_str(&format!(" \"{}\"", p.to_string_lossy()));
+    }
+    let params = str_to_wide_null(&args);
 
     let res = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
             verb.as_ptr(),
             file.as_ptr(),
-            params_ptr,
+            params.as_ptr(),
             std::ptr::null(),
             SW_SHOWNORMAL,
         )
@@ -298,6 +302,6 @@ pub fn move_to_recycle_bin(path: &Path) -> Result<(), String> {
     if ret == 0 && op.fAnyOperationsAborted == 0 {
         Ok(())
     } else {
-        Err(format!("Не удалось переместить в Корзину (код {})", ret))
+        Err(format!("Failed to move to Recycle Bin (code {})", ret))
     }
 }

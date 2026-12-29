@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run tests
+        run: cargo test
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 target/release/scanner.exe).Hash.ToLower()
+          "$hash  scanner.exe" | Set-Content -NoNewline -Encoding ascii scanner.exe.sha256
+          Get-Content scanner.exe.sha256
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $sha = (Get-Content scanner.exe.sha256).Trim()
+          $bt = '`'
+          $fence = '```'
+          $notes = @(
+            "## Scanner $tag",
+            "",
+            "Built cleanly from source on GitHub Actions (${bt}windows-latest${bt}).",
+            "",
+            "### Checksum (SHA-256)",
+            "${fence}text",
+            $sha,
+            $fence
+          ) -join "`n"
+          gh release create $tag target/release/scanner.exe scanner.exe.sha256 `
+            --title "Scanner $tag" `
+            --notes $notes `
+            --generate-notes
